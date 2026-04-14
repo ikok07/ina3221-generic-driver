@@ -1,0 +1,212 @@
+//
+// Created by Kok on 4/14/26.
+//
+
+#ifndef STM32_F401_CBU6_INA3221_H
+#define STM32_F401_CBU6_INA3221_H
+
+#include <stdint.h>
+
+#define INA3221_CH1                         (1 << 2)
+#define INA3221_CH2                         (1 << 1)
+#define INA3221_CH3                         (1 << 0)
+
+#define INA3221_SUM_CTRL_CH1                (1 << 2)
+#define INA3221_SUM_CTRL_CH2                (1 << 1)
+#define INA3221_SUM_CTRL_CH3                (1 << 0)
+
+typedef enum {
+    INA3221_ERROR_OK
+} INA3221_ErrorTypeDef;
+
+typedef enum {
+    INA3221_AVG_SAMPLES_1,
+    INA3221_AVG_SAMPLES_4,
+    INA3221_AVG_SAMPLES_16,
+    INA3221_AVG_SAMPLES_128,
+    INA3221_AVG_SAMPLES_256,
+    INA3221_AVG_SAMPLES_512,
+    INA3221_AVG_SAMPLES_1024,
+} INA3211_AveragingSamplesTypeDef;
+
+typedef enum {
+    INA3221_BUS_CONV_140US,
+    INA3221_BUS_CONV_204US,
+    INA3221_BUS_CONV_332US,
+    INA3221_BUS_CONV_588US,
+    INA3221_BUS_CONV_1_1MS,
+    INA3221_BUS_CONV_2_116MS,
+    INA3221_BUS_CONV_4_156MS,
+    INA3221_BUS_CONV_8_244MS,
+} INA3221_ConvTimeTypeDef;
+
+typedef enum {
+    INA3221_MODE_POWER_DOWN,
+    INA3221_MODE_SHUNT_SINGLE_SHOT,
+    INA3221_MODE_BUS_SINGLE_SHOT,
+    INA3221_MODE_SHUNT_BUS_SINGLE_SHOT,
+    INA3221_MODE_SHUNT_CONTINUOUS = 5,
+    INA3221_MODE_BUS_CONTINUOUS,
+    INA3221_MODE_SHUNT_BUS_CONTINUOUS,
+} INA3221_ModeTypeDef;
+
+typedef struct {
+    uint8_t DeviceAddress;
+    uint8_t EnabledChannels;
+    INA3211_AveragingSamplesTypeDef AveragingSamples;                               // These bits set the number of samples that are collected and averaged together.
+    INA3221_ConvTimeTypeDef BusConvTime;                                            // These bits set the conversion time for the bus-voltage measurement.
+    INA3221_ConvTimeTypeDef ShuntConvTime;                                          // These bits set the conversion time for the shunt-voltage measurement.
+    INA3221_ModeTypeDef Mode;                                                       // These bits select continuous, single-shot (triggered), or power-down mode of operation.
+
+    uint8_t SummationChanControl;                                                   // These bits determine which shunt voltage measurement channels are enabled to fill the Shunt-Voltage Sum register. The selection of these bits does not impact the individual channel enable or disable status, or the corresponding channel measurements
+    uint16_t VoltageSumAlertValue;                                                  // The sum of the single conversion shunt voltages of the selected channels
+
+    /*
+     * The power-valid condition is reached when all bus-voltage channels exceed the value set in this limit register.
+     * When the powervalid condition is met, the PV alert pin asserts high to indicate that the INA3221 has confirmed
+     * all bus voltage channels are above the power-valid upper-limit value
+     */
+    uint16_t PowerValidUpperValue;                                                  // The value used to determine if the power-valid conditions are met
+    uint16_t PowerValidLowerValue;                                                  // The value used to determine if any of the bus-voltage channels drops below the power-valid lower-limit when the power-valid conditions are met
+
+    uint8_t CriticalAlertLatchEnabled;                                              // These bits configure the latching feature of the Critical alert pin
+    uint16_t CriticalAlertValueCh1;                                                 // The value used to compare to each shunt voltage conversion on channel 1 to detect fast overcurrent events.
+    uint16_t CriticalAlertValueCh2;                                                 // The value used to compare to each shunt voltage conversion on channel 2 to detect fast overcurrent events.
+    uint16_t CriticalAlertValueCh3;                                                 // The value used to compare to each shunt voltage conversion on channel 3 to detect fast overcurrent events.
+
+    uint8_t WarningAlertLatchEnabled;                                               // These bits configure the latching feature of the Warning alert pin
+    uint16_t WarningAlertValueCh1;                                                  // The value used to compare to the averaged shunt voltage value of channel 1 to detect a longer duration overcurrent event.
+    uint16_t WarningAlertValueCh2;                                                  // The value used to compare to the averaged shunt voltage value of channel 2 to detect a longer duration overcurrent event.
+    uint16_t WarningAlertValueCh3;                                                  // The value used to compare to the averaged shunt voltage value of channel 3 to detect a longer duration overcurrent event.
+} INA3211_ConfigTypeDef;
+
+typedef struct {
+    uint8_t (*I2CSend)(uint8_t DeviceAddress, uint8_t RegisterAddress, uint16_t Data);
+    uint8_t (*I2CRead)(uint8_t DeviceAddress, uint8_t RegisterAddress, uint16_t *RegContents);
+    void (*LogError)(INA3221_ErrorTypeDef DeviceError, uint8_t SpecificErrorCode);
+} INA3221_CallbacksTypeDef;
+
+typedef struct {
+    uint16_t Voltage;
+    uint16_t Current;
+} INA3221_ReadResultTypeDef;
+
+typedef struct {
+    INA3211_ConfigTypeDef Config;
+    INA3221_CallbacksTypeDef Callbacks;
+} INA3221_HandleTypeDef;
+
+/**
+ * @brief Initializes the device using the provided config in the device's handle
+ * @param hina3221 Device Handle
+ */
+INA3221_ErrorTypeDef INA3221_Init(INA3221_HandleTypeDef *hina3221);
+
+/**
+ * @brief Controls the number of samples that are collected and averaged together
+ * @param hina3221 Device Handle
+ * @param AvgSamples Number of samples for averaging (1, 4, 16, 128, 256, 512, or 1024)
+ */
+INA3221_ErrorTypeDef INA3221_AvgSamplesControl(INA3221_HandleTypeDef *hina3221, INA3211_AveragingSamplesTypeDef AvgSamples);
+
+/**
+ * @brief Enables or disables specific measurement channels
+ * @param hina3221 Device Handle
+ * @param Channels Channel selection (use INA3221_CH1, INA3221_CH2, INA3221_CH3 or combinations)
+ * @param Enabled 1 to enable, 0 to disable the selected channels
+ */
+INA3221_ErrorTypeDef INA3221_ChannelControl(INA3221_HandleTypeDef *hina3221, uint8_t Channels, uint8_t Enabled);
+
+/**
+ * @brief Sets the conversion time for bus voltage measurements
+ * @param hina3221 Device Handle
+ * @param ConvTime Bus voltage conversion time (140µs to 8.244ms)
+ */
+INA3221_ErrorTypeDef INA3221_BusConvTimeControl(INA3221_HandleTypeDef *hina3221, INA3221_ConvTimeTypeDef ConvTime);
+
+/**
+ * @brief Sets the conversion time for shunt voltage measurements
+ * @param hina3221 Device Handle
+ * @param ConvTime Shunt voltage conversion time (140µs to 8.244ms)
+ */
+INA3221_ErrorTypeDef INA3221_ShuntConvTimeControl(INA3221_HandleTypeDef *hina3221, INA3221_ConvTimeTypeDef ConvTime);
+
+/**
+ * @brief Sets the operating mode of the INA3221 device
+ * @param hina3221 Device Handle
+ * @param Mode Operating mode
+ */
+INA3221_ErrorTypeDef INA3221_ModeControl(INA3221_HandleTypeDef *hina3221, INA3221_ModeTypeDef Mode);
+
+/**
+ * @brief Controls which channels are included in the voltage summation calculation
+ * @param hina3221 Device Handle
+ * @param Channels Channel selection for summation (use INA3221_SUM_CTRL_CH1, INA3221_SUM_CTRL_CH2, INA3221_SUM_CTRL_CH3, or combinations)
+ * @param Enabled 1 to enable summation for selected channels, 0 to disable
+ */
+INA3221_ErrorTypeDef INA3221_SumChanControl(INA3221_HandleTypeDef *hina3221, uint8_t Channels, uint8_t Enabled);
+
+/**
+ * @brief Sets the alert threshold for the sum of shunt voltages
+ * @param hina3221 Device Handle
+ * @param VoltageSumAlertValue The threshold value for voltage sum alert trigger
+ */
+INA3221_ErrorTypeDef INA3221_SumVoltageAlertControl(INA3221_HandleTypeDef *hina3221, uint16_t VoltageSumAlertValue);
+
+/**
+ * @brief Sets the power-valid upper and lower threshold values
+ * @param hina3221 Device Handle
+ * @param UpperValue The upper threshold value for power-valid condition
+ * @param LowerValue The lower threshold value for power-valid condition
+ * @note Power-valid condition is reached when all bus-voltage channels exceed the upper value.
+ *       Alert triggers if any channel drops below the lower value when power-valid conditions are met.
+ */
+INA3221_ErrorTypeDef INA3221_PowerValidValueControl(INA3221_HandleTypeDef *hina3221, uint16_t UpperValue, uint16_t LowerValue);
+
+/**
+ * @brief Configures critical alert thresholds and latching behavior
+ * @param hina3221 Device Handle
+ * @param LatchEnabled 1 to enable alert latching, 0 to disable
+ * @param ValueCh1 Critical alert threshold value for channel 1
+ * @param ValueCh2 Critical alert threshold value for channel 2
+ * @param ValueCh3 Critical alert threshold value for channel 3
+ * @note Critical alerts are used to detect fast overcurrent events by comparing individual shunt voltage conversions to the threshold values.
+ */
+INA3221_ErrorTypeDef INA3221_CriticalAlertControl(INA3221_HandleTypeDef *hina3221, uint8_t LatchEnabled, uint16_t ValueCh1, uint16_t ValueCh2, uint16_t ValueCh3);
+
+/**
+ * @brief Configures warning alert thresholds and latching behavior
+ * @param hina3221 Device Handle
+ * @param LatchEnabled 1 to enable alert latching, 0 to disable
+ * @param ValueCh1 Warning alert threshold value for channel 1
+ * @param ValueCh2 Warning alert threshold value for channel 2
+ * @param ValueCh3 Warning alert threshold value for channel 3
+ * @note Warning alerts are used to detect longer duration overcurrent events by comparing averaged shunt voltage values to the threshold values.
+ */
+INA3221_ErrorTypeDef INA3221_WarningAlertControl(INA3221_HandleTypeDef *hina3221, uint8_t LatchEnabled, uint16_t ValueCh1, uint16_t ValueCh2, uint16_t ValueCh3);
+
+/**
+ * @brief Measures the voltage and current on channel 1
+ * @param hina3221 Device Handle
+ * @param Result Result containing measured data
+ * @note If some measurement is disabled (e.g., bus or shunt), the field in the result will be set to 0
+ */
+INA3221_ErrorTypeDef INA3221_ReadChan1(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result);
+
+/**
+ * @brief Measures the voltage and current on channel 2
+ * @param hina3221 Device Handle
+ * @param Result Result containing measured data
+ * @note If some measurement is disabled (e.g., bus or shunt), the field in the result will be set to 0
+ */
+INA3221_ErrorTypeDef INA3221_ReadChan2(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result);
+
+/**
+ * @brief Measures the voltage and current on channel 3
+ * @param hina3221 Device Handle
+ * @param Result Result containing measured data
+ * @note If some measurement is disabled (e.g., bus or shunt) the field in the result will be set to 0
+ */
+INA3221_ErrorTypeDef INA3221_ReadChan3(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result);
+
+#endif //STM32_F401_CBU6_INA3221_H
