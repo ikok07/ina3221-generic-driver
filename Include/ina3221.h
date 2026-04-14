@@ -7,6 +7,31 @@
 
 #include <stdint.h>
 
+#define INA3221_REG_CONFIG                                          0x00
+#define INA3221_REG_CH1_SHUNT_VOLT                                  0x01
+#define INA3221_REG_CH1_BUS_VOLT                                    0x02
+#define INA3221_REG_CH2_SHUNT_VOLT                                  0x03
+#define INA3221_REG_CH2_BUS_VOLT                                    0x04
+#define INA3221_REG_CH3_SHUNT_VOLT                                  0x05
+#define INA3221_REG_CH3_BUS_VOLT                                    0x06
+#define INA3221_REG_CH1_CRIT_ALERT_LIMIT                            0x07
+#define INA3221_REG_CH1_WARN_ALERT_LIMIT                            0x08
+#define INA3221_REG_CH2_CRIT_ALERT_LIMIT                            0x09
+#define INA3221_REG_CH2_WARN_ALERT_LIMIT                            0x0A
+#define INA3221_REG_CH3_CRIT_ALERT_LIMIT                            0x0B
+#define INA3221_REG_CH3_WARN_ALERT_LIMIT                            0x0C
+#define INA3221_REG_SHUNT_VOLT_SUM                                  0x0D
+#define INA3221_REG_SHUNT_VOLT_SUM_LIMIT                            0x0E
+#define INA3221_REG_MASK_ENABLE                                     0x0F
+#define INA3221_REG_POWER_VALID_UPPER_LIMIT                         0x10
+#define INA3221_REG_POWER_VALID_LOWER_LIMIT                         0x11
+#define INA3221_REG_POWER_VALID_LOWER_LIMIT                         0x11
+#define INA3221_REG_MAN_ID                                          0xFE
+#define INA3221_DIE_ID                                              0xFF
+
+#define INA3221_REG_SET_RESET(Reg, Offset, Set)           (Set) ? (Reg |= (1U << (Offset))) : (Reg &=~ (1U << (Offset)))
+#define INA3221_ENSURE_CB(Cb)                             do {if ((Cb) == NULL) return INA3221_ERROR_MISSING_CB; } while (0)
+
 #define INA3221_CH1                         (1 << 2)
 #define INA3221_CH2                         (1 << 1)
 #define INA3221_CH3                         (1 << 0)
@@ -16,7 +41,9 @@
 #define INA3221_SUM_CTRL_CH3                (1 << 0)
 
 typedef enum {
-    INA3221_ERROR_OK
+    INA3221_ERROR_OK,
+    INA3221_ERROR_I2C,
+    INA3221_ERROR_MISSING_CB
 } INA3221_ErrorTypeDef;
 
 typedef enum {
@@ -53,31 +80,31 @@ typedef enum {
 typedef struct {
     uint8_t DeviceAddress;
     uint8_t EnabledChannels;
-    INA3211_AveragingSamplesTypeDef AveragingSamples;                               // These bits set the number of samples that are collected and averaged together.
-    INA3221_ConvTimeTypeDef BusConvTime;                                            // These bits set the conversion time for the bus-voltage measurement.
-    INA3221_ConvTimeTypeDef ShuntConvTime;                                          // These bits set the conversion time for the shunt-voltage measurement.
-    INA3221_ModeTypeDef Mode;                                                       // These bits select continuous, single-shot (triggered), or power-down mode of operation.
+    INA3211_AveragingSamplesTypeDef AveragingSamples;                                       // These bits set the number of samples that are collected and averaged together.
+    INA3221_ConvTimeTypeDef BusConvTime;                                                    // These bits set the conversion time for the bus-voltage measurement.
+    INA3221_ConvTimeTypeDef ShuntConvTime;                                                  // These bits set the conversion time for the shunt-voltage measurement.
+    INA3221_ModeTypeDef Mode;                                                               // These bits select continuous, single-shot (triggered), or power-down mode of operation.
 
-    uint8_t SummationChanControl;                                                   // These bits determine which shunt voltage measurement channels are enabled to fill the Shunt-Voltage Sum register. The selection of these bits does not impact the individual channel enable or disable status, or the corresponding channel measurements
-    uint16_t VoltageSumAlertValue;                                                  // The sum of the single conversion shunt voltages of the selected channels
+    uint8_t SummationChanControl;                                                           // These bits determine which shunt voltage measurement channels are enabled to fill the Shunt-Voltage Sum register. The selection of these bits does not impact the individual channel enable or disable status, or the corresponding channel measurements
+    int16_t VoltageSumAlertValueMicroVolts;                                                  // The sum of the single conversion shunt voltages of the selected channels
 
     /*
      * The power-valid condition is reached when all bus-voltage channels exceed the value set in this limit register.
      * When the powervalid condition is met, the PV alert pin asserts high to indicate that the INA3221 has confirmed
      * all bus voltage channels are above the power-valid upper-limit value
      */
-    uint16_t PowerValidUpperValue;                                                  // The value used to determine if the power-valid conditions are met
-    uint16_t PowerValidLowerValue;                                                  // The value used to determine if any of the bus-voltage channels drops below the power-valid lower-limit when the power-valid conditions are met
+    int16_t PowerValidUpperValueMilliVolts;                                                     // The value used to determine if the power-valid conditions are met
+    int16_t PowerValidLowerValueMilliVolts;                                                     // The value used to determine if any of the bus-voltage channels drops below the power-valid lower-limit when the power-valid conditions are met
 
-    uint8_t CriticalAlertLatchEnabled;                                              // These bits configure the latching feature of the Critical alert pin
-    uint16_t CriticalAlertValueCh1;                                                 // The value used to compare to each shunt voltage conversion on channel 1 to detect fast overcurrent events.
-    uint16_t CriticalAlertValueCh2;                                                 // The value used to compare to each shunt voltage conversion on channel 2 to detect fast overcurrent events.
-    uint16_t CriticalAlertValueCh3;                                                 // The value used to compare to each shunt voltage conversion on channel 3 to detect fast overcurrent events.
+    uint8_t CriticalAlertLatchEnabled;                                                          // These bits configure the latching feature of the Critical alert pin
+    int16_t CriticalAlertValueCh1MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 1 to detect fast overcurrent events.
+    int16_t CriticalAlertValueCh2MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 2 to detect fast overcurrent events.
+    int16_t CriticalAlertValueCh3MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 3 to detect fast overcurrent events.
 
-    uint8_t WarningAlertLatchEnabled;                                               // These bits configure the latching feature of the Warning alert pin
-    uint16_t WarningAlertValueCh1;                                                  // The value used to compare to the averaged shunt voltage value of channel 1 to detect a longer duration overcurrent event.
-    uint16_t WarningAlertValueCh2;                                                  // The value used to compare to the averaged shunt voltage value of channel 2 to detect a longer duration overcurrent event.
-    uint16_t WarningAlertValueCh3;                                                  // The value used to compare to the averaged shunt voltage value of channel 3 to detect a longer duration overcurrent event.
+    uint8_t WarningAlertLatchEnabled;                                                           // These bits configure the latching feature of the Warning alert pin
+    int16_t WarningAlertValueCh1MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 1 to detect a longer duration overcurrent event.
+    int16_t WarningAlertValueCh2MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 2 to detect a longer duration overcurrent event.
+    int16_t WarningAlertValueCh3MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 3 to detect a longer duration overcurrent event.
 } INA3211_ConfigTypeDef;
 
 typedef struct {
@@ -101,6 +128,12 @@ typedef struct {
  * @param hina3221 Device Handle
  */
 INA3221_ErrorTypeDef INA3221_Init(INA3221_HandleTypeDef *hina3221);
+
+/**
+ * @brief Resets all device registers. Same as power-on reset (POR)
+ * @param hina3221 Device Handle
+ */
+INA3221_ErrorTypeDef INA3221_Reset(INA3221_HandleTypeDef *hina3221);
 
 /**
  * @brief Controls the number of samples that are collected and averaged together
