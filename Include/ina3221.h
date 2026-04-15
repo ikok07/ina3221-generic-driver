@@ -25,7 +25,6 @@
 #define INA3221_REG_MASK_ENABLE                                     0x0F
 #define INA3221_REG_POWER_VALID_UPPER_LIMIT                         0x10
 #define INA3221_REG_POWER_VALID_LOWER_LIMIT                         0x11
-#define INA3221_REG_POWER_VALID_LOWER_LIMIT                         0x11
 #define INA3221_REG_MAN_ID                                          0xFE
 #define INA3221_DIE_ID                                              0xFF
 
@@ -42,7 +41,8 @@
 
 typedef enum {
     INA3221_ERROR_OK,
-    INA3221_ERROR_I2C,
+    INA3221_ERROR_I2C_WRITE,
+    INA3221_ERROR_I2C_READ,
     INA3221_ERROR_MISSING_CB
 } INA3221_ErrorTypeDef;
 
@@ -50,6 +50,7 @@ typedef enum {
     INA3221_AVG_SAMPLES_1,
     INA3221_AVG_SAMPLES_4,
     INA3221_AVG_SAMPLES_16,
+    INA3221_AVG_SAMPLES_64,
     INA3221_AVG_SAMPLES_128,
     INA3221_AVG_SAMPLES_256,
     INA3221_AVG_SAMPLES_512,
@@ -79,6 +80,7 @@ typedef enum {
 
 typedef struct {
     uint8_t DeviceAddress;
+    uint16_t ShuntResistanceMilliOhms;
     uint8_t EnabledChannels;
     INA3211_AveragingSamplesTypeDef AveragingSamples;                                       // These bits set the number of samples that are collected and averaged together.
     INA3221_ConvTimeTypeDef BusConvTime;                                                    // These bits set the conversion time for the bus-voltage measurement.
@@ -114,8 +116,8 @@ typedef struct {
 } INA3221_CallbacksTypeDef;
 
 typedef struct {
-    uint16_t Voltage;
-    uint16_t Current;
+    int32_t MilliVolts;
+    int32_t MilliAmps;
 } INA3221_ReadResultTypeDef;
 
 typedef struct {
@@ -182,41 +184,41 @@ INA3221_ErrorTypeDef INA3221_SumChanControl(INA3221_HandleTypeDef *hina3221, uin
 /**
  * @brief Sets the alert threshold for the sum of shunt voltages
  * @param hina3221 Device Handle
- * @param VoltageSumAlertValue The threshold value for voltage sum alert trigger
+ * @param VoltageSumAlertValueMicroVolts The threshold value for voltage sum alert trigger
  */
-INA3221_ErrorTypeDef INA3221_SumVoltageAlertControl(INA3221_HandleTypeDef *hina3221, uint16_t VoltageSumAlertValue);
+INA3221_ErrorTypeDef INA3221_SumVoltageAlertControl(INA3221_HandleTypeDef *hina3221, int16_t VoltageSumAlertValueMicroVolts);
 
 /**
  * @brief Sets the power-valid upper and lower threshold values
  * @param hina3221 Device Handle
- * @param UpperValue The upper threshold value for power-valid condition
- * @param LowerValue The lower threshold value for power-valid condition
+ * @param UpperValueMilliVolts The upper threshold value for power-valid condition
+ * @param LowerValueMilliVolts The lower threshold value for power-valid condition
  * @note Power-valid condition is reached when all bus-voltage channels exceed the upper value.
  *       Alert triggers if any channel drops below the lower value when power-valid conditions are met.
  */
-INA3221_ErrorTypeDef INA3221_PowerValidValueControl(INA3221_HandleTypeDef *hina3221, uint16_t UpperValue, uint16_t LowerValue);
+INA3221_ErrorTypeDef INA3221_PowerValidValueControl(INA3221_HandleTypeDef *hina3221, int16_t UpperValueMilliVolts, int16_t LowerValueMilliVolts);
 
 /**
  * @brief Configures critical alert thresholds and latching behavior
  * @param hina3221 Device Handle
  * @param LatchEnabled 1 to enable alert latching, 0 to disable
- * @param ValueCh1 Critical alert threshold value for channel 1
- * @param ValueCh2 Critical alert threshold value for channel 2
- * @param ValueCh3 Critical alert threshold value for channel 3
+ * @param ValueCh1MicroVolts Critical alert threshold value for channel 1
+ * @param ValueCh2MicroVolts Critical alert threshold value for channel 2
+ * @param ValueCh3MicroVolts Critical alert threshold value for channel 3
  * @note Critical alerts are used to detect fast overcurrent events by comparing individual shunt voltage conversions to the threshold values.
  */
-INA3221_ErrorTypeDef INA3221_CriticalAlertControl(INA3221_HandleTypeDef *hina3221, uint8_t LatchEnabled, uint16_t ValueCh1, uint16_t ValueCh2, uint16_t ValueCh3);
+INA3221_ErrorTypeDef INA3221_CriticalAlertControl(INA3221_HandleTypeDef *hina3221, uint8_t LatchEnabled, int16_t ValueCh1MicroVolts, int16_t ValueCh2MicroVolts, int16_t ValueCh3MicroVolts);
 
 /**
  * @brief Configures warning alert thresholds and latching behavior
  * @param hina3221 Device Handle
  * @param LatchEnabled 1 to enable alert latching, 0 to disable
- * @param ValueCh1 Warning alert threshold value for channel 1
- * @param ValueCh2 Warning alert threshold value for channel 2
- * @param ValueCh3 Warning alert threshold value for channel 3
+ * @param ValueCh1MicroVolts Warning alert threshold value for channel 1
+ * @param ValueCh2MicroVolts Warning alert threshold value for channel 2
+ * @param ValueCh3MicroVolts Warning alert threshold value for channel 3
  * @note Warning alerts are used to detect longer duration overcurrent events by comparing averaged shunt voltage values to the threshold values.
  */
-INA3221_ErrorTypeDef INA3221_WarningAlertControl(INA3221_HandleTypeDef *hina3221, uint8_t LatchEnabled, uint16_t ValueCh1, uint16_t ValueCh2, uint16_t ValueCh3);
+INA3221_ErrorTypeDef INA3221_WarningAlertControl(INA3221_HandleTypeDef *hina3221, uint8_t LatchEnabled, int16_t ValueCh1MicroVolts, int16_t ValueCh2MicroVolts, int16_t ValueCh3MicroVolts);
 
 /**
  * @brief Measures the voltage and current on channel 1
