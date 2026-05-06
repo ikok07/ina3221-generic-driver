@@ -58,14 +58,14 @@ typedef enum {
 } INA3211_AveragingSamplesTypeDef;
 
 typedef enum {
-    INA3221_BUS_CONV_140US,
-    INA3221_BUS_CONV_204US,
-    INA3221_BUS_CONV_332US,
-    INA3221_BUS_CONV_588US,
-    INA3221_BUS_CONV_1_1MS,
-    INA3221_BUS_CONV_2_116MS,
-    INA3221_BUS_CONV_4_156MS,
-    INA3221_BUS_CONV_8_244MS,
+    INA3221_CONV_140US,
+    INA3221_CONV_204US,
+    INA3221_CONV_332US,
+    INA3221_CONV_588US,
+    INA3221_CONV_1_1MS,
+    INA3221_CONV_2_116MS,
+    INA3221_CONV_4_156MS,
+    INA3221_CONV_8_244MS,
 } INA3221_ConvTimeTypeDef;
 
 typedef enum {
@@ -80,7 +80,9 @@ typedef enum {
 
 typedef struct {
     uint8_t DeviceAddress;
-    uint16_t ShuntResistanceMilliOhms;
+    uint16_t ShuntResistanceCh1MilliOhms;
+    uint16_t ShuntResistanceCh2MilliOhms;
+    uint16_t ShuntResistanceCh3MilliOhms;
     uint8_t EnabledChannels;
     INA3211_AveragingSamplesTypeDef AveragingSamples;                                       // These bits set the number of samples that are collected and averaged together.
     INA3221_ConvTimeTypeDef BusConvTime;                                                    // These bits set the conversion time for the bus-voltage measurement.
@@ -99,14 +101,14 @@ typedef struct {
     int16_t PowerValidLowerValueMilliVolts;                                                     // The value used to determine if any of the bus-voltage channels drops below the power-valid lower-limit when the power-valid conditions are met
 
     uint8_t CriticalAlertLatchEnabled;                                                          // These bits configure the latching feature of the Critical alert pin
-    int16_t CriticalAlertValueCh1MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 1 to detect fast overcurrent events.
-    int16_t CriticalAlertValueCh2MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 2 to detect fast overcurrent events.
-    int16_t CriticalAlertValueCh3MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 3 to detect fast overcurrent events.
+    int32_t CriticalAlertValueCh1MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 1 to detect fast overcurrent events.
+    int32_t CriticalAlertValueCh2MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 2 to detect fast overcurrent events.
+    int32_t CriticalAlertValueCh3MicroVolts;                                                    // The value used to compare to each shunt voltage conversion on channel 3 to detect fast overcurrent events.
 
     uint8_t WarningAlertLatchEnabled;                                                           // These bits configure the latching feature of the Warning alert pin
-    int16_t WarningAlertValueCh1MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 1 to detect a longer duration overcurrent event.
-    int16_t WarningAlertValueCh2MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 2 to detect a longer duration overcurrent event.
-    int16_t WarningAlertValueCh3MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 3 to detect a longer duration overcurrent event.
+    int32_t WarningAlertValueCh1MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 1 to detect a longer duration overcurrent event.
+    int32_t WarningAlertValueCh2MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 2 to detect a longer duration overcurrent event.
+    int32_t WarningAlertValueCh3MicroVolts;                                                     // The value used to compare to the averaged shunt voltage value of channel 3 to detect a longer duration overcurrent event.
 } INA3211_ConfigTypeDef;
 
 typedef struct {
@@ -147,7 +149,7 @@ INA3221_ErrorTypeDef INA3221_AvgSamplesControl(INA3221_HandleTypeDef *hina3221, 
 /**
  * @brief Enables or disables specific measurement channels
  * @param hina3221 Device Handle
- * @param Channels Channel selection (use INA3221_CH1, INA3221_CH2, INA3221_CH3 or combinations)
+ * @param Channels Channel selection (use INA3221_CH1, INA3221_CH2, INA3221_CH3, or combinations)
  * @param Enabled 1 to enable, 0 to disable the selected channels
  */
 INA3221_ErrorTypeDef INA3221_ChannelControl(INA3221_HandleTypeDef *hina3221, uint8_t Channels, uint8_t Enabled);
@@ -223,25 +225,10 @@ INA3221_ErrorTypeDef INA3221_WarningAlertControl(INA3221_HandleTypeDef *hina3221
 /**
  * @brief Measures the voltage and current on channel 1
  * @param hina3221 Device Handle
+ * @param Channel Device channel to read
  * @param Result Result containing measured data
  * @note If some measurement is disabled (e.g., bus or shunt), the field in the result will be set to 0
  */
-INA3221_ErrorTypeDef INA3221_ReadChan1(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result);
-
-/**
- * @brief Measures the voltage and current on channel 2
- * @param hina3221 Device Handle
- * @param Result Result containing measured data
- * @note If some measurement is disabled (e.g., bus or shunt), the field in the result will be set to 0
- */
-INA3221_ErrorTypeDef INA3221_ReadChan2(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result);
-
-/**
- * @brief Measures the voltage and current on channel 3
- * @param hina3221 Device Handle
- * @param Result Result containing measured data
- * @note If some measurement is disabled (e.g., bus or shunt) the field in the result will be set to 0
- */
-INA3221_ErrorTypeDef INA3221_ReadChan3(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result);
+INA3221_ErrorTypeDef INA3221_ReadChan(INA3221_HandleTypeDef *hina3221, uint8_t Channel, INA3221_ReadResultTypeDef *Result);
 
 #endif //STM32_F401_CBU6_INA3221_H

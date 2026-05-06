@@ -9,8 +9,8 @@
 INA3221_ErrorTypeDef read_channel(INA3221_HandleTypeDef *hina3221, uint8_t Register, INA3221_ReadResultTypeDef *Result);
 INA3221_ErrorTypeDef read_register(INA3221_HandleTypeDef *hina3221, uint8_t Register, uint16_t *Data);
 INA3221_ErrorTypeDef update_register(INA3221_HandleTypeDef *hina3221, uint8_t Register, uint16_t Data);
-uint16_t value_to_reg(int16_t Value, uint16_t LSBValue, uint8_t ShiftOffset);
-int16_t reg_to_value(uint16_t Value, uint16_t LSBValue, uint8_t ShiftOffset);
+uint16_t value_to_reg(int32_t Value, uint16_t LSBValue, uint8_t ShiftOffset);
+int32_t reg_to_value(uint16_t Value, uint16_t LSBValue, uint8_t ShiftOffset);
 
 INA3221_ErrorTypeDef INA3221_Init(INA3221_HandleTypeDef *hina3221) {
     INA3221_ENSURE_CB(hina3221->Callbacks.I2CSend);
@@ -311,16 +311,8 @@ INA3221_ErrorTypeDef INA3221_WarningAlertControl(INA3221_HandleTypeDef *hina3221
         return ina_err;
 }
 
-INA3221_ErrorTypeDef INA3221_ReadChan1(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result) {
-    return read_channel(hina3221, INA3221_CH1, Result);
-}
-
-INA3221_ErrorTypeDef INA3221_ReadChan2(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result) {
-    return read_channel(hina3221, INA3221_CH2, Result);
-}
-
-INA3221_ErrorTypeDef INA3221_ReadChan3(INA3221_HandleTypeDef *hina3221, INA3221_ReadResultTypeDef *Result) {
-    return read_channel(hina3221, INA3221_CH3, Result);
+INA3221_ErrorTypeDef INA3221_ReadChan(INA3221_HandleTypeDef *hina3221, uint8_t Channel, INA3221_ReadResultTypeDef *Result) {
+    return read_channel(hina3221, Channel, Result);
 }
 
 INA3221_ErrorTypeDef read_channel(INA3221_HandleTypeDef *hina3221, uint8_t Channel, INA3221_ReadResultTypeDef *Result) {
@@ -350,7 +342,13 @@ INA3221_ErrorTypeDef read_channel(INA3221_HandleTypeDef *hina3221, uint8_t Chann
     }
 
     int32_t shunt_microvolts = reg_to_value(shunt_reg, 40, 3);
-    int32_t current_milliamps = shunt_microvolts / hina3221->Config.ShuntResistanceMilliOhms;
+
+    // Default for CH1
+    uint16_t shunt_resistance = hina3221->Config.ShuntResistanceCh1MilliOhms;
+    if (Channel == INA3221_CH2) shunt_resistance = hina3221->Config.ShuntResistanceCh2MilliOhms;
+    if (Channel == INA3221_CH3) shunt_resistance = hina3221->Config.ShuntResistanceCh3MilliOhms;
+
+    int32_t current_milliamps = shunt_microvolts / shunt_resistance;
 
     INA3221_ReadResultTypeDef result = {
         .MilliVolts = reg_to_value(bus_reg, 8, 3),
@@ -387,8 +385,8 @@ INA3221_ErrorTypeDef update_register(INA3221_HandleTypeDef *hina3221, uint8_t Re
  * @param Value Value to convert
  * @param LSBValue LSB Value
  */
-uint16_t value_to_reg(int16_t Value, uint16_t LSBValue, uint8_t ShiftOffset) {
-    return (uint16_t)((Value / (int16_t)LSBValue) << ShiftOffset);
+uint16_t value_to_reg(int32_t Value, uint16_t LSBValue, uint8_t ShiftOffset) {
+    return (uint16_t)((uint32_t)(Value / (int32_t)LSBValue) << ShiftOffset);
 }
 
 /**
@@ -397,6 +395,8 @@ uint16_t value_to_reg(int16_t Value, uint16_t LSBValue, uint8_t ShiftOffset) {
  * @param Value Value to convert
  * @param LSBValue LSB Value
  */
-int16_t reg_to_value(uint16_t Value, uint16_t LSBValue, uint8_t ShiftOffset) {
-    return (int16_t)(((int16_t)Value >> ShiftOffset) * (int16_t)LSBValue);
+int32_t reg_to_value(uint16_t Value, uint16_t LSBValue, uint8_t ShiftOffset) {
+    // The double cast (int32_t)(int16_t)Value is intentional — first reinterpret the bits as signed (for sign extension),
+    // then widen to int32_t so the shift operates on a signed 32-bit value, which is well-defined.
+    return ((int32_t)(int16_t)Value >> ShiftOffset) * (int32_t)LSBValue;
 }
